@@ -1694,14 +1694,14 @@ void LawnApp::LoadingThreadProc()
 	}
 
 	const char *groups[] = { "LoadingFonts", "LoadingImages", "LoadingSounds" };
-	for (int i = 0; i < 3; i++)
-	{
-		mNumLoadingThreadTasks += mResourceManager->GetNumResources(groups[i]);
-	}
 	mNumLoadingThreadTasks += mMusic->GetNumLoadingTasks();
 	mNumLoadingThreadTasks += LENGTH(gLawnFoleyParamArray);
 	mNumLoadingThreadTasks += LENGTH(gLawnTrailArray);
 	mNumLoadingThreadTasks += LENGTH(gLawnParticleArray);
+	for (int i = 0; i < 3; i++)
+	{
+		mNumLoadingThreadTasks += mResourceManager->GetNumResources(groups[i]);
+	}
 
 	PerfTimer aTimer;
 	aTimer.Start();

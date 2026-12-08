@@ -167,10 +167,6 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 	{
 		mFollowerZombieID[i] = ZombieID::ZOMBIEID_NULL;
 	}
-	if (mBoard && mBoard->IsFlagWave(mFromWave))
-	{
-		mPosX += 40.0f;
-	}
 	PickRandomSpeed();
 	mBodyHealth = 270;
 
@@ -594,7 +590,7 @@ void Zombie::ZombieInitialize(int theRow, ZombieType theType, bool theVariant, Z
 		{
 			mZombiePhase = ZombiePhase::PHASE_DANCER_DANCING_IN;
 			mVelX = 0.5f;
-			mPhaseCounter = 300 + Rand(12);
+			mPhaseCounter = 300;
 			PlayZombieReanim("anim_moonwalk", ReanimLoopType::REANIM_LOOP, 0, 24.0f);
 		}
 		mBodyHealth = 500;
@@ -3083,7 +3079,7 @@ void Zombie::UpdateZombieDancer()
 
 	if (mZombiePhase == ZombiePhase::PHASE_DANCER_DANCING_IN)
 	{
-		if (mHasHead && mPhaseCounter == 0)
+		if (mHasHead && mPhaseCounter <= 0)
 		{
 			mZombiePhase = ZombiePhase::PHASE_DANCER_SNAPPING_FINGERS;
 			PlayZombieReanim("anim_point", ReanimLoopType::REANIM_PLAY_ONCE_AND_HOLD, 20, 24.0f);
@@ -4399,7 +4395,7 @@ void Zombie::Update()
 		}
 		else
 		{
-			if (mPhaseCounter > 0 && !IsImmobilizied())
+			if (mPhaseCounter > 0 && mPosX < 800 && !IsImmobilizied())
 			{
 				mPhaseCounter--;
 			}
@@ -6442,7 +6438,7 @@ void Zombie::DrawButter(Graphics *g, const ZombieDrawPosition &theDrawPos)
 
 void Zombie::Draw(Graphics *g)
 {
-	if (mZombieHeight == ZombieHeight::HEIGHT_GETTING_BUNGEE_DROPPED)
+	if ((mPosX > 850 && mFromWave != Zombie::ZOMBIE_WAVE_CUTSCENE) || mZombieHeight == ZombieHeight::HEIGHT_GETTING_BUNGEE_DROPPED)
 		return;
 
 	ZombieDrawPosition aDrawPos;
@@ -9499,7 +9495,7 @@ void Zombie::DrawShadow(Graphics *g)
 {
 	ZombieDrawPosition aDrawPos;
 	GetDrawPos(aDrawPos);
-	if (mApp->mGameScene == GameScenes::SCENE_ZOMBIES_WON && !SetupDrawZombieWon(g))
+	if ((mPosX > 850 && mFromWave != Zombie::ZOMBIE_WAVE_CUTSCENE) || mApp->mGameScene == GameScenes::SCENE_ZOMBIES_WON && !SetupDrawZombieWon(g))
 		return;
 
 	int aShadowType = 0;

@@ -2419,27 +2419,51 @@ void Challenge::InitZombieWavesSurvival()
 		mBoard->mZombieAllowed[ZOMBIE_TRAFFIC_CONE] = true;
 	}
 
-	int aCapacity = std::min(mSurvivalStage + 1, 9);
+	auto IsZombieInvalid = [&](ZombieType aType) -> bool {
+		if (mBoard->mZombieAllowed[aType])
+			return true;
+		if (mBoard->IsZombieTypePoolOnly(aType) && !mBoard->StageHasPool())
+			return true;
+		if (mBoard->StageHasRoof() && (aType == ZOMBIE_DIGGER || aType == ZOMBIE_DANCER))
+			return true;
+		if (mBoard->StageHasGraveStones() && aType == ZOMBIE_ZAMBONI)
+			return true;
+		if (!mBoard->StageHasRoof() && !mApp->IsSurvivalEndless(mApp->mGameMode) && aType == ZOMBIE_BUNGEE)
+			return true;
+		if (mBoard->GetSurvivalFlagsCompleted() < 10 && aType == ZOMBIE_REDEYE_GARGANTUAR)
+			return true;
+		if (mApp->IsSurvivalNormal(mApp->mGameMode) && aType > ZOMBIE_SNORKEL)
+			return true;
+		if (mBoard->IsZombieTypeSpawnedOnly(aType) || Zombie::IsZombotany(aType) ||
+		    aType == ZOMBIE_DUCKY_TUBE || aType == ZOMBIE_YETI)
+			return true;
+		return false;
+	};
+
+	int aCapacity = mSurvivalStage + 1;
 	while (aCapacity > 0)
 	{
 		ZombieType aRandZombie = (ZombieType)aLevelRNG.Next((unsigned long)NUM_ZOMBIE_TYPES);
 		if (mBoard->mZombieAllowed[aRandZombie])
+		{
+			for (int i = 0; i < (unsigned int)NUM_ZOMBIE_TYPES; i++)
+			{
+				if (IsZombieInvalid((ZombieType)i))
+				{
+					continue;
+				}
+				aRandZombie = (ZombieType)i;
+				break;
+			}
+			if (mBoard->mZombieAllowed[aRandZombie])
+			{
+				break;
+			}
+		}
+		else if (IsZombieInvalid(aRandZombie))
+		{
 			continue;
-		if (mBoard->IsZombieTypePoolOnly(aRandZombie) && !mBoard->StageHasPool())
-			continue;
-		if (mBoard->StageHasRoof() && (aRandZombie == ZOMBIE_DIGGER || aRandZombie == ZOMBIE_DANCER))
-			continue;
-		if (mBoard->StageHasGraveStones() && aRandZombie == ZOMBIE_ZAMBONI)
-			continue;
-		if (!mBoard->StageHasRoof() && !mApp->IsSurvivalEndless(mApp->mGameMode) && aRandZombie == ZOMBIE_BUNGEE)
-			continue;
-		if (mBoard->GetSurvivalFlagsCompleted() < 10 && aRandZombie == ZOMBIE_REDEYE_GARGANTUAR)
-			continue;
-		if (mApp->IsSurvivalNormal(mApp->mGameMode) && aRandZombie > ZOMBIE_SNORKEL)
-			continue;
-		if (mBoard->IsZombieTypeSpawnedOnly(aRandZombie) || Zombie::IsZombotany(aRandZombie) ||
-		    aRandZombie == ZOMBIE_DUCKY_TUBE || aRandZombie == ZOMBIE_YETI)
-			continue;
+		}
 
 		mBoard->mZombieAllowed[aRandZombie] = true;
 		aCapacity--;
@@ -2460,22 +2484,7 @@ void Challenge::InitZombieWaves()
 	bool *aList = mBoard->mZombieAllowed;
 	if (mApp->IsSurvivalMode())
 	{
-		if (mSurvivalStage == 0)
-		{
-			if (mApp->IsSurvivalNormal(mApp->mGameMode))
-			{
-				aList[ZOMBIE_NORMAL] = true;
-				aList[ZOMBIE_TRAFFIC_CONE] = true;
-			}
-			else
-			{
-				aList[ZOMBIE_NORMAL] = true;
-				aList[ZOMBIE_TRAFFIC_CONE] = true;
-				aList[ZOMBIE_PAIL] = true;
-			}
-		}
-		else
-			InitZombieWavesSurvival();
+		InitZombieWavesSurvival();
 	}
 	else if (aGameMode == GAMEMODE_CHALLENGE_SPEED)
 	{

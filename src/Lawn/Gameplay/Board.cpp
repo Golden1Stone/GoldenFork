@@ -675,6 +675,8 @@ void Board::PickZombieWaves()
 			aZombiePoints = aWave / 3 + 1;
 		}
 
+		aZombiePoints *= 1 + ((int)((float)aZombiePoints * 0.4));
+
 		if (aIsFlagWave)
 		{
 			int aPlainZombiesNum = std::min(aZombiePoints, 8);
@@ -683,11 +685,11 @@ void Board::PickZombieWaves()
 			if (mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS &&
 			    mApp->mGameMode != GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS_2)
 			{
+				PutZombieInWave(ZombieType::ZOMBIE_FLAG, aWave, &aZombiePicker);
 				for (int _i = 0; _i < aPlainZombiesNum; _i++)
 				{
 					PutZombieInWave(ZombieType::ZOMBIE_NORMAL, aWave, &aZombiePicker);
 				}
-				PutZombieInWave(ZombieType::ZOMBIE_FLAG, aWave, &aZombiePicker);
 			}
 		}
 
@@ -2471,6 +2473,10 @@ ZombieType Board::PickZombieType(int theZombiePoints, int theWaveIndex, ZombiePi
 {
 	int aPickCount = 0;
 	TodWeightedArray aZombieWeightArray[ZombieType::NUM_ZOMBIE_TYPES];
+	if (theZombiePoints == 3 && theZombiePicker->mZombieCount > 30)
+	{
+
+	}
 	for (int aZombieType = ZombieType::ZOMBIE_NORMAL; aZombieType < ZombieType::NUM_ZOMBIE_TYPES; aZombieType++)
 	{
 		if (!mZombieAllowed[aZombieType])
@@ -2503,7 +2509,17 @@ ZombieType Board::PickZombieType(int theZombiePoints, int theWaveIndex, ZombiePi
 			}
 		}
 
+		if (theZombiePicker->mZombieCount > 25)
+		{
+			if (theZombiePoints > 2 && aZombieDef.mPickWeight == 4000 && RandRangeInt(1, 4) > 1)
+				continue;
+		}
+
 		int aPickWeight = aZombieDef.mPickWeight;
+		if (aPickWeight == 0)
+		{
+			continue;
+		}
 		if (mApp->IsSurvivalMode())
 		{
 			int aFlags = GetSurvivalFlagsCompleted();
@@ -2549,6 +2565,12 @@ ZombieType Board::PickZombieType(int theZombiePoints, int theWaveIndex, ZombiePi
 		aPickCount++;
 	}
 
+	if (aPickCount == 0)
+	{
+		aZombieWeightArray[0].mItem = ZombieType::ZOMBIE_PAIL;
+		aZombieWeightArray[0].mWeight = 4000;
+		aPickCount++;
+	}
 	return (ZombieType)TodPickFromWeightedArray(aZombieWeightArray, aPickCount);
 }
 
@@ -2645,11 +2667,11 @@ int Board::PickRowForNewZombie(ZombieType theZombieType)
 				aWavesMowered = 100;
 			}
 
-			if (aWavesMowered <= 1)
+			if (aWavesMowered <= 5)
 			{
 				mRowPickingArray[aRow].mWeight = 0.01f;
 			}
-			else if (aWavesMowered <= 2)
+			else if (aWavesMowered <= 10)
 			{
 				mRowPickingArray[aRow].mWeight = 0.5f;
 			}
@@ -5083,22 +5105,34 @@ void Board::SpawnZombieWave()
 	else
 	{
 		TOD_ASSERT(mCurrentWave >= 0 && mCurrentWave < MAX_ZOMBIE_WAVES && mCurrentWave < mNumWaves);
+		int ZombiePositionOffset[5] = { 0, 0, 0, 0, 0 };
 		for (int i = 0; i < MAX_ZOMBIES_IN_WAVE; i++)
 		{
 			ZombieType aZombieType = mZombiesInWave[mCurrentWave][i];
 			if (aZombieType == ZombieType::ZOMBIE_INVALID)
 				break;
+			Zombie* theZombie = nullptr;
 
 			if (aZombieType == ZombieType::ZOMBIE_BOBSLED && !CanAddBobSled())
 			{
 				for (int i = 0; i < MAX_ZOMBIE_FOLLOWERS; i++)
 				{
-					AddZombie(ZombieType::ZOMBIE_NORMAL, mCurrentWave);
+					theZombie = AddZombie(ZombieType::ZOMBIE_NORMAL, -1);
 				}
 			}
 			else
 			{
-				AddZombie(aZombieType, mCurrentWave);
+				theZombie = AddZombie(aZombieType, mCurrentWave);
+			}
+			if (aZombieType != ZombieType::ZOMBIE_BUNGEE)
+			{
+				int aChance = RandRangeInt(1, 3);
+				if (aChance == 1)
+				{
+					ZombiePositionOffset[theZombie->mRow] += 60;
+				}
+				theZombie->mPosX += ZombiePositionOffset[theZombie->mRow];
+				ZombiePositionOffset[theZombie->mRow] += 60;
 			}
 		}
 	}
@@ -5519,7 +5553,7 @@ void Board::UpdateZombieSpawning()
 		if (mCurrentWave == mNumWaves && mApp->IsSurvivalMode())
 		{
 			mZombieHealthToNextWave = 0;
-			mZombieCountDown = ZOMBIE_COUNTDOWN_BEFORE_REPICK + 1;
+			mZombieCountDown = ZOMBIE_COUNTDOWN_BEFORE_REPICK + mZombieHealthWaveStart * 0.2;
 		}
 		else if (IsFlagWave(mCurrentWave) &&
 		         (mApp->IsWallnutBowlingLevel() || mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_LAST_STAND))
@@ -8413,36 +8447,6 @@ void Board::KeyChar(SexyChar theChar)
 		}
 	}
 
-	if (mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS ||
-	    mApp->mGameMode == GameMode::GAMEMODE_CHALLENGE_WAR_AND_PEAS_2)
-	{
-		if (theChar == 'w')
-		{
-			AddZombie(ZombieType::ZOMBIE_WALLNUT_HEAD, Zombie::ZOMBIE_WAVE_DEBUG);
-			return;
-		}
-		if (theChar == 't')
-		{
-			AddZombie(ZombieType::ZOMBIE_TALLNUT_HEAD, Zombie::ZOMBIE_WAVE_DEBUG);
-			return;
-		}
-		if (theChar == 'j')
-		{
-			AddZombie(ZombieType::ZOMBIE_JALAPENO_HEAD, Zombie::ZOMBIE_WAVE_DEBUG);
-			return;
-		}
-		if (theChar == 'g')
-		{
-			AddZombie(ZombieType::ZOMBIE_GATLING_HEAD, Zombie::ZOMBIE_WAVE_DEBUG);
-			return;
-		}
-		if (theChar == 's')
-		{
-			AddZombie(ZombieType::ZOMBIE_SQUASH_HEAD, Zombie::ZOMBIE_WAVE_DEBUG);
-			return;
-		}
-	}
-
 	if (theChar == 'q')
 	{
 		if (mApp->IsSurvivalEndless(mApp->mGameMode))
@@ -8574,125 +8578,6 @@ void Board::KeyChar(SexyChar theChar)
 		return;
 	}
 
-	if (theChar == 'b')
-	{
-		AddZombie(ZombieType::ZOMBIE_BUNGEE, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'o')
-	{
-		AddZombie(ZombieType::ZOMBIE_FOOTBALL, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 's')
-	{
-		AddZombie(ZombieType::ZOMBIE_DOOR, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'L')
-	{
-		AddZombie(ZombieType::ZOMBIE_LADDER, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'y')
-	{
-		AddZombie(ZombieType::ZOMBIE_YETI, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'a')
-	{
-		AddZombie(ZombieType::ZOMBIE_FLAG, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'w')
-	{
-		AddZombie(ZombieType::ZOMBIE_NEWSPAPER, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'F')
-	{
-		AddZombie(ZombieType::ZOMBIE_BALLOON, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'n')
-	{
-		if (StageHasPool())
-		{
-			AddZombie(ZombieType::ZOMBIE_SNORKEL, Zombie::ZOMBIE_WAVE_DEBUG);
-		}
-	}
-	if (theChar == 'c')
-	{
-		AddZombie(ZombieType::ZOMBIE_TRAFFIC_CONE, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'm')
-	{
-		AddZombie(ZombieType::ZOMBIE_DANCER, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'h')
-	{
-		AddZombie(ZombieType::ZOMBIE_PAIL, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	//if (theChar == 'H')
-	//{
-	//	AddZombie(ZombieType::ZOMBIE_PAIL, Zombie::ZOMBIE_WAVE_DEBUG);
-	//	AddZombie(ZombieType::ZOMBIE_PAIL, Zombie::ZOMBIE_WAVE_DEBUG);
-	//	AddZombie(ZombieType::ZOMBIE_PAIL, Zombie::ZOMBIE_WAVE_DEBUG);
-	//	AddZombie(ZombieType::ZOMBIE_PAIL, Zombie::ZOMBIE_WAVE_DEBUG);
-	//	AddZombie(ZombieType::ZOMBIE_PAIL, Zombie::ZOMBIE_WAVE_DEBUG);
-	//	return;
-	//}
-	if (theChar == 'D')
-	{
-		AddZombie(ZombieType::ZOMBIE_DIGGER, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'p')
-	{
-		AddZombie(ZombieType::ZOMBIE_POLEVAULTER, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'P')
-	{
-		AddZombie(ZombieType::ZOMBIE_POGO, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'R')
-	{
-		if (StageHasPool())
-		{
-			AddZombie(ZombieType::ZOMBIE_DOLPHIN_RIDER, Zombie::ZOMBIE_WAVE_DEBUG);
-		}
-		return;
-	}
-	else if (theChar == 'j')
-	{
-		AddZombie(ZombieType::ZOMBIE_JACK_IN_THE_BOX, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'g')
-	{
-		AddZombie(ZombieType::ZOMBIE_GARGANTUAR, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'G')
-	{
-		AddZombie(ZombieType::ZOMBIE_REDEYE_GARGANTUAR, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'i')
-	{
-		AddZombie(ZombieType::ZOMBIE_ZAMBONI, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
-	if (theChar == 'C')
-	{
-		AddZombie(ZombieType::ZOMBIE_CATAPULT, Zombie::ZOMBIE_WAVE_DEBUG);
-		return;
-	}
 	if (theChar == '1')
 	{
 		Plant *aPlant = GetTopPlantAt(0, 0, PlantPriority::TOPPLANT_ANY);
@@ -10079,6 +9964,10 @@ int Board::NumberZombiesInWave(int theWaveIndex)
 	for (int i = 0; i < MAX_ZOMBIES_IN_WAVE; i++)
 	{
 		if (mZombiesInWave[theWaveIndex][i] == ZombieType::ZOMBIE_INVALID)
+		{
+			return i;
+		}
+		else if (i == MAX_ZOMBIES_IN_WAVE - 1 && ((std::optional<int>)mZombiesInWave[theWaveIndex][i]).has_value())
 		{
 			return i;
 		}

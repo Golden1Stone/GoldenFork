@@ -716,7 +716,8 @@ void DebuggerWindow::DrawBoardZombies()
 			ImGui::InputInt("Shield HP", &z->mShieldHealth);
 
 		ImGui::InputInt("Chilled", &z->mChilledCounter);
-		ImGui::InputInt("Buttered", &z->mButteredCounter);
+		if (ImGui::InputInt("Buttered", &z->mButteredCounter) > 0)
+			z->UpdateAnimSpeed(); 
 		ImGui::Checkbox("MindControl", &z->mMindControlled);
 		ImGui::SameLine();
 		ImGui::Checkbox("InPool", &z->mInPool);
@@ -778,7 +779,7 @@ void DebuggerWindow::DrawBoardZombies()
 			ImGui::TableSetColumnIndex(2);
 			{
 				int hp = z->mBodyHealth;
-				ImGui::SetNextItemWidth(55);
+				ImGui::SetNextItemWidth(85);
 				if (ImGui::InputInt("##bh", &hp))
 					z->mBodyHealth = hp;
 			}

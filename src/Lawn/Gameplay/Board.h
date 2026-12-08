@@ -17,7 +17,7 @@ using namespace Sexy;
 
 #define MAX_GRID_SIZE_X 9
 #define MAX_GRID_SIZE_Y 6
-#define MAX_ZOMBIES_IN_WAVE 50
+#define MAX_ZOMBIES_IN_WAVE 150
 #define MAX_ZOMBIE_WAVES 100
 #define MAX_GRAVE_STONES MAX_GRID_SIZE_X *MAX_GRID_SIZE_Y
 #define MAX_POOL_GRID_SIZE 10
@@ -305,6 +305,9 @@ class Board : public Widget, public ButtonListener
 	/// @return	Row Index for theZombieType
 	int PickRowForNewZombie(ZombieType theZombieType);
 
+	/// @brief Adds a Zombie to the Board
+	/// @param theZombieType The zombie type
+	/// @param theFromWave The wave he comes
 	Zombie *AddZombie(ZombieType theZombieType, int theFromWave);
 
 	/// @brief Spawn a wave of Zombies

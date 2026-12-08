@@ -321,9 +321,9 @@ void TitleScreen::Update()
 	mCurBarWidth += mBarVel;
 	if (!mLoadingThreadComplete)
 	{
-		if (mCurBarWidth > mTotalBarWidth * 0.99f)
+		if (mCurBarWidth > mTotalBarWidth * 0.90f)
 		{
-			mCurBarWidth = mTotalBarWidth * 0.99f;
+			mCurBarWidth = mTotalBarWidth * 0.90f;
 		}
 	}
 	else if (mCurBarWidth > mTotalBarWidth)
